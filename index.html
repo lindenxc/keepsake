@@ -9,6 +9,37 @@
   <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
   <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyAw08zFD232YPmGqI03_sT7bMhyStlXcDI",
+      authDomain: "keepsake-log.firebaseapp.com",
+      projectId: "keepsake-log",
+      storageBucket: "keepsake-log.firebasestorage.app",
+      messagingSenderId: "85013891416",
+      appId: "1:85013891416:web:599ca5d1d42eac1f5fbd2d"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    window.__keepsakeCloud = {
+      db,
+      auth,
+      doc,
+      setDoc,
+      onSnapshot,
+      onAuthStateChanged,
+      readyPromise: signInAnonymously(auth).catch((err) => {
+        console.warn("Firebase anonymous auth fallback:", err);
+        return null;
+      }),
+    };
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,700&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&display=swap" rel="stylesheet" />
@@ -83,43 +114,41 @@
     }
 
     // =========================================================================
-    // PENGATURAN FOTO DI FOLDER LAPTOP
+    // PENGATURAN FOTO DI REPOSITORI / FOLDER UTAMA
     // =========================================================================
-    // Struktur folder di laptop:
-    //   folder-keepsake/
-    //     ├── index.html
-    //     └── photos/
-    //           ├── FOTO_COVER.jpg
-    //           ├── FOTO_1.jpg
-    //           ├── FOTO_2.jpg
-    //           └── FOTO_3.jpg
+    // Struktur file di GitHub / folder utama (sejajar dengan index.html):
+    //   ├── index.html
+    //   ├── FOTO_COVER.jpg
+    //   ├── FOTO_1.jpg
+    //   ├── FOTO_2.jpg
+    //   └── FOTO_3.jpg
     const TODAY_STR = new Date().toISOString().split('T')[0];
-    const INITIAL_COVER_PHOTO = './photos/FOTO_COVER.jpg';
+    const INITIAL_COVER_PHOTO = './FOTO_COVER.jpg';
 
     const INITIAL_HERO_PHOTOS = [
       {
         id: 'foto-1',
         slot: 'FOTO_1',
-        fileNameHint: 'photos/FOTO_1.jpg',
+        fileNameHint: 'FOTO_1.jpg',
         title: 'Hari pertama ketemu',
         date: '2026-12-06',
-        imageUrl: './photos/FOTO_1.jpg',
+        imageUrl: './FOTO_1.jpg',
       },
       {
         id: 'foto-2',
         slot: 'FOTO_2',
-        fileNameHint: 'photos/FOTO_2.jpg',
+        fileNameHint: 'FOTO_2.jpg',
         title: 'Momen favorit',
         date: TODAY_STR,
-        imageUrl: './photos/FOTO_2.jpg',
+        imageUrl: './FOTO_2.jpg',
       },
       {
         id: 'foto-3',
         slot: 'FOTO_3',
-        fileNameHint: 'photos/FOTO_3.jpg',
+        fileNameHint: 'FOTO_3.jpg',
         title: 'Foto berdua selanjutnya',
         date: TODAY_STR,
-        imageUrl: './photos/FOTO_3.jpg',
+        imageUrl: './FOTO_3.jpg',
       },
     ];
 
@@ -210,22 +239,88 @@
       },
     ];
 
-    // Helper simpan & baca state lokal otomatis agar tidak hilang saat refresh
-    function usePersistedState(key, defaultValue) {
-      const [state, setState] = useState(() => {
-        try {
-          const raw = localStorage.getItem(key);
-          return raw ? JSON.parse(raw) : defaultValue;
-        } catch {
-          return defaultValue;
-        }
-      });
+    // Helper simpan & baca state cloud (Firestore) real-time antar 2 HP
+    function useCloudState(key, defaultValue) {
+      const [state, setState] = useState(defaultValue);
+      const isRemoteUpdateRef = useRef(false);
+      const hasLoadedCloudRef = useRef(false);
+
       useEffect(() => {
-        try {
-          localStorage.setItem(key, JSON.stringify(state));
-        } catch {}
-      }, [key, state]);
-      return [state, setState];
+        let unsubscribe = null;
+        let cancelled = false;
+
+        async function initSync() {
+          const cloud = window.__keepsakeCloud;
+          if (!cloud) return;
+          await cloud.readyPromise;
+          if (cancelled) return;
+
+          const docRef = cloud.doc(cloud.db, 'artifacts', 'keepsake-log', 'public', 'data', 'sharedState', key);
+          unsubscribe = cloud.onSnapshot(
+            docRef,
+            (snap) => {
+              hasLoadedCloudRef.current = true;
+              if (snap.exists()) {
+                const payload = snap.data()?.value;
+                if (payload !== undefined) {
+                  isRemoteUpdateRef.current = true;
+                  setState(payload);
+                }
+              } else {
+                // Inisialisasi dokumen pertama kali di cloud jika belum ada
+                cloud.setDoc(docRef, { value: defaultValue, updatedAt: Date.now() }, { merge: true }).catch(() => {});
+              }
+            },
+            (err) => {
+              console.warn(`Firestore sync (${key}):`, err);
+            }
+          );
+        }
+
+        initSync();
+        return () => {
+          cancelled = true;
+          if (unsubscribe) unsubscribe();
+        };
+      }, [key]);
+
+      const setSyncedState = (updater) => {
+        setState((prev) => {
+          const next = typeof updater === 'function' ? updater(prev) : updater;
+          const cloud = window.__keepsakeCloud;
+          if (cloud && cloud.auth?.currentUser) {
+            const docRef = cloud.doc(cloud.db, 'artifacts', 'keepsake-log', 'public', 'data', 'sharedState', key);
+            cloud.setDoc(docRef, { value: next, updatedAt: Date.now() }, { merge: true }).catch((err) => {
+              console.warn(`Gagal menyimpan ${key}:`, err);
+            });
+          }
+          return next;
+        });
+      };
+
+      return [state, setSyncedState];
+    }
+
+    // Kompres gambar saat upload dari galeri HP agar bisa tersimpan & sinkron di Firestore (< 800KB)
+    function compressImageFile(file, maxWidth = 900, quality = 0.78) {
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            const scale = Math.min(1, maxWidth / img.width);
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL('image/jpeg', quality));
+          };
+          img.onerror = () => resolve(ev.target.result);
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
     }
 
     // =========================================================================
@@ -369,11 +464,12 @@
               type="file"
               accept="image/*"
               className="hidden"
-              onChange={(e) => {
+              onChange={async (e) => {
                 const file = e.target.files?.[0];
                 if (file && onUpload) {
                   setImgFailed(false);
-                  onUpload(URL.createObjectURL(file));
+                  const compressedUrl = await compressImageFile(file);
+                  onUpload(compressedUrl);
                 }
               }}
             />
@@ -444,7 +540,7 @@
     // APLIKASI UTAMA
     // =========================================================================
     function App() {
-      const [userPasswords, setUserPasswords] = usePersistedState('keepsake_passwords_v1', {
+      const [userPasswords, setUserPasswords] = useCloudState('keepsake_passwords_v1', {
         Jerico: 'jerico123',
         Nalavier: 'nalavier123',
       });
@@ -454,7 +550,7 @@
       };
 
       const [currentUser, setCurrentUser] = useState(null);
-      const [coverPhoto, setCoverPhoto] = useState(INITIAL_COVER_PHOTO);
+      const [coverPhoto, setCoverPhoto] = useCloudState('keepsake_cover_v1', INITIAL_COVER_PHOTO);
       const [loginChoice, setLoginChoice] = useState('Jerico');
       const [passkeyInput, setPasskeyInput] = useState('');
       const [loginError, setLoginError] = useState('');
@@ -462,25 +558,25 @@
       const [activePage, setActivePage] = useState('home');
       const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-      const [anniversaryDate, setAnniversaryDate] = usePersistedState('keepsake_anniv_v1', '2026-12-06');
-      const [dailyMessage, setDailyMessage] = usePersistedState('keepsake_daily_v1', {
+      const [anniversaryDate, setAnniversaryDate] = useCloudState('keepsake_anniv_v1', '2026-12-06');
+      const [dailyMessage, setDailyMessage] = useCloudState('keepsake_daily_v1', {
         text: 'Senang banget bisa ketemu kamu hari Minggu kemarin. Klik "Edit Catatan" kalau mau ganti pesan hari ini ya 💛',
         author: 'Jerico',
       });
       const [editingDailyMsg, setEditingDailyMsg] = useState(false);
       const [dailyMsgDraft, setDailyMsgDraft] = useState('');
 
-      const [checkinDates, setCheckinDates] = usePersistedState('keepsake_checkins_v1', ['2026-12-09']);
-      const [longestStreak, setLongestStreak] = usePersistedState('keepsake_longest_v1', 1);
+      const [checkinDates, setCheckinDates] = useCloudState('keepsake_checkins_v1', ['2026-12-09']);
+      const [longestStreak, setLongestStreak] = useCloudState('keepsake_longest_v1', 1);
 
-      const [heroPhotos, setHeroPhotos] = useState(INITIAL_HERO_PHOTOS);
-      const [events, setEvents] = usePersistedState('keepsake_events_v1', INITIAL_EVENTS);
-      const [stars, setStars] = usePersistedState('keepsake_stars_v1', INITIAL_STARS);
-      const [letters, setLetters] = usePersistedState('keepsake_letters_v1', INITIAL_LETTERS);
-      const [songs, setSongs] = usePersistedState('keepsake_songs_v1', INITIAL_SONGS);
-      const [capsules, setCapsules] = usePersistedState('keepsake_capsules_v1', INITIAL_CAPSULES);
+      const [heroPhotos, setHeroPhotos] = useCloudState('keepsake_herophotos_v1', INITIAL_HERO_PHOTOS);
+      const [events, setEvents] = useCloudState('keepsake_events_v1', INITIAL_EVENTS);
+      const [stars, setStars] = useCloudState('keepsake_stars_v1', INITIAL_STARS);
+      const [letters, setLetters] = useCloudState('keepsake_letters_v1', INITIAL_LETTERS);
+      const [songs, setSongs] = useCloudState('keepsake_songs_v1', INITIAL_SONGS);
+      const [capsules, setCapsules] = useCloudState('keepsake_capsules_v1', INITIAL_CAPSULES);
 
-      const [profiles, setProfiles] = usePersistedState('keepsake_profiles_v1', {
+      const [profiles, setProfiles] = useCloudState('keepsake_profiles_v1', {
         Jerico: {
           bio: 'Baru mulai ngumpulin cerita bareng sejak Minggu kemarin.',
           mood: 'Lagi senang',

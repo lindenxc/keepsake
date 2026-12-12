@@ -114,14 +114,8 @@
     }
 
     // =========================================================================
-    // PENGATURAN FOTO DI REPOSITORI / FOLDER UTAMA
+    // PENGATURAN AWAL (BERSIH / KOSONG SIAP DIISI SENDIRI)
     // =========================================================================
-    // Struktur file di GitHub / folder utama (sejajar dengan index.html):
-    //   ├── index.html
-    //   ├── FOTO_COVER.jpg
-    //   ├── FOTO_1.jpg
-    //   ├── FOTO_2.jpg
-    //   └── FOTO_3.jpg
     const TODAY_STR = new Date().toISOString().split('T')[0];
     const INITIAL_COVER_PHOTO = './FOTO_COVER.jpg';
 
@@ -152,98 +146,15 @@
       },
     ];
 
-    const INITIAL_STARS = [
-      {
-        id: 'star-1',
-        jarOwner: 'Nalavier',
-        author: 'Jerico',
-        message: 'Masih senyum-senyum sendiri kalau inget ketemu hari Minggu kemarin. Makasih ya udah bikin hari-hariku jadi lebih seru.',
-        color: '#D8B879',
-        createdAt: '2026-12-07',
-        isRead: false,
-        reaction: '💛',
-        reply: '',
-      },
-      {
-        id: 'star-2',
-        jarOwner: 'Jerico',
-        author: 'Nalavier',
-        message: 'Bintang pertama buat toples kamu! Pelan-pelan kita isi bareng ya halaman-halaman di sini.',
-        color: '#A9B99F',
-        createdAt: '2026-12-08',
-        isRead: false,
-        reaction: '✨',
-        reply: '',
-      },
-    ];
-
-    const INITIAL_LETTERS = [
-      {
-        id: 'let-1',
-        category: 'Buka pas lagi kangen',
-        title: 'Surat pertama kita',
-        author: 'Jerico',
-        recipient: 'Nalavier',
-        body: 'Hai Nalavier,\n\nWalaupun kita baru ketemu minggu kemarin, aku pengen ninggalin amplop pertama di sini. Nanti kalau lagi capek atau kangen, buka aja ya. Kamu juga bisa edit atau nulis surat baru kapan aja!\n\n— Jerico',
-        createdAt: '2026-12-08',
-        isRead: false,
-      },
-      {
-        id: 'let-2',
-        category: 'Buat hari ini aja',
-        title: 'Semangat hari ini',
-        author: 'Nalavier',
-        recipient: 'Jerico',
-        body: 'Halo Jerico,\n\nSemoga harimu lancar ya hari ini. Jangan lupa makan sama istirahat yang cukup, nanti cerita-cerita lagi!\n\n— Nalavier',
-        createdAt: '2026-12-09',
-        isRead: false,
-      },
-    ];
-
-    const INITIAL_EVENTS = [
-      {
-        id: 'ev-1',
-        date: '2026-12-06',
-        title: 'Minggu pertama ketemu ✨',
-        category: 'Momen spesial',
-        note: 'Awal mula semuanya.',
-      },
-      {
-        id: 'ev-2',
-        date: TODAY_STR,
-        title: 'Bikin buku catatan bareng',
-        category: 'Momen spesial',
-        note: 'Mulai ngisi Keepsake berdua.',
-      },
-    ];
-
-    const INITIAL_SONGS = [
-      {
-        id: 'song-1',
-        title: 'Bloom',
-        artist: 'The Paper Kites',
-        coverColor: '#A9B99F',
-        url: 'https://open.spotify.com/search/The%20Paper%20Kites%20Bloom',
-        story: 'Lagu pembuka di playlist kita—nanti tambahin lagu favorit kita berdua ya.',
-        addedBy: 'Jerico',
-      },
-    ];
-
-    const INITIAL_CAPSULES = [
-      {
-        id: 'cap-ready',
-        title: 'Kapsul waktu pertama (Coba dibuka)',
-        message: 'Halo kita di masa depan! Nanti bikin kapsul baru yang dikunci buat beberapa bulan ke depan ya.',
-        author: 'Jerico',
-        unlockDate: '2026-12-06T00:00',
-      },
-    ];
+    const INITIAL_STARS = [];
+    const INITIAL_LETTERS = [];
+    const INITIAL_EVENTS = [];
+    const INITIAL_SONGS = [];
+    const INITIAL_CAPSULES = [];
 
     // Helper simpan & baca state cloud (Firestore) real-time antar 2 HP
     function useCloudState(key, defaultValue) {
       const [state, setState] = useState(defaultValue);
-      const isRemoteUpdateRef = useRef(false);
-      const hasLoadedCloudRef = useRef(false);
 
       useEffect(() => {
         let unsubscribe = null;
@@ -259,11 +170,9 @@
           unsubscribe = cloud.onSnapshot(
             docRef,
             (snap) => {
-              hasLoadedCloudRef.current = true;
               if (snap.exists()) {
                 const payload = snap.data()?.value;
                 if (payload !== undefined) {
-                  isRemoteUpdateRef.current = true;
                   setState(payload);
                 }
               } else {
@@ -300,7 +209,7 @@
       return [state, setSyncedState];
     }
 
-    // Kompres gambar saat upload dari galeri HP agar bisa tersimpan & sinkron di Firestore (< 800KB)
+    // Kompres gambar saat upload dari galeri HP agar bisa tersimpan & sinkron di Firestore
     function compressImageFile(file, maxWidth = 900, quality = 0.78) {
       return new Promise((resolve) => {
         const reader = new FileReader();
@@ -433,7 +342,7 @@
                   {placeholderLabel}
                 </span>
                 <p className="font-handwriting text-xl text-[#684B43]/75 mt-2">
-                  Taruh di folder laptop atau klik
+                  Klik untuk pasang foto
                 </p>
                 <p className="font-mono text-[10px] text-[#684B43]/55 mt-1">{fileNameHint}</p>
               </div>
@@ -506,14 +415,15 @@
                   onChange={(e) => setDraft(e.target.value)}
                   onBlur={() => {
                     setEditing(false);
-                    if (draft.trim()) onEditCaption(draft.trim());
+                    onEditCaption(draft.trim());
                   }}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') {
                       setEditing(false);
-                      if (draft.trim()) onEditCaption(draft.trim());
+                      onEditCaption(draft.trim());
                     }
                   }}
+                  placeholder="Tulis keterangan foto..."
                   className="flex-1 bg-[#F5F0E6] px-2 py-0.5 rounded text-sm font-handwriting text-xl border border-[#684B43]/25"
                 />
               ) : (
@@ -539,7 +449,7 @@
     // APLIKASI UTAMA
     // =========================================================================
     function App() {
-      const [userPasswords, setUserPasswords] = useCloudState('keepsake_passwords_v1', {
+      const [userPasswords, setUserPasswords] = useCloudState('keepsake_passwords_v2', {
         Jerico: 'jerico123',
         Nalavier: 'nalavier123',
       });
@@ -549,7 +459,7 @@
       };
 
       const [currentUser, setCurrentUser] = useState(null);
-      const [coverPhoto, setCoverPhoto] = useCloudState('keepsake_cover_v1', INITIAL_COVER_PHOTO);
+      const [coverPhoto, setCoverPhoto] = useCloudState('keepsake_cover_v2', INITIAL_COVER_PHOTO);
       const [loginChoice, setLoginChoice] = useState('Jerico');
       const [passkeyInput, setPasskeyInput] = useState('');
       const [loginError, setLoginError] = useState('');
@@ -557,34 +467,34 @@
       const [activePage, setActivePage] = useState('home');
       const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-      const [anniversaryDate, setAnniversaryDate] = useCloudState('keepsake_anniv_v1', '2026-12-06');
-      const [dailyMessage, setDailyMessage] = useCloudState('keepsake_daily_v1', {
-        text: 'Senang banget bisa ketemu kamu hari Minggu kemarin. Klik "Edit" kalau mau ganti pesan hari ini ya 💛',
-        author: 'Jerico',
+      const [anniversaryDate, setAnniversaryDate] = useCloudState('keepsake_anniv_v2', '2026-12-06');
+      const [dailyMessage, setDailyMessage] = useCloudState('keepsake_daily_v2', {
+        text: '',
+        author: '',
       });
       const [editingDailyMsg, setEditingDailyMsg] = useState(false);
       const [dailyMsgDraft, setDailyMsgDraft] = useState('');
 
-      const [checkinDates, setCheckinDates] = useCloudState('keepsake_checkins_v1', ['2026-12-09']);
-      const [longestStreak, setLongestStreak] = useCloudState('keepsake_longest_v1', 1);
+      const [checkinDates, setCheckinDates] = useCloudState('keepsake_checkins_v2', []);
+      const [longestStreak, setLongestStreak] = useCloudState('keepsake_longest_v2', 0);
 
-      const [heroPhotos, setHeroPhotos] = useCloudState('keepsake_herophotos_v1', INITIAL_HERO_PHOTOS);
-      const [events, setEvents] = useCloudState('keepsake_events_v1', INITIAL_EVENTS);
-      const [stars, setStars] = useCloudState('keepsake_stars_v1', INITIAL_STARS);
-      const [letters, setLetters] = useCloudState('keepsake_letters_v1', INITIAL_LETTERS);
-      const [songs, setSongs] = useCloudState('keepsake_songs_v1', INITIAL_SONGS);
-      const [capsules, setCapsules] = useCloudState('keepsake_capsules_v1', INITIAL_CAPSULES);
+      const [heroPhotos, setHeroPhotos] = useCloudState('keepsake_herophotos_v2', INITIAL_HERO_PHOTOS);
+      const [events, setEvents] = useCloudState('keepsake_events_v2', INITIAL_EVENTS);
+      const [stars, setStars] = useCloudState('keepsake_stars_v2', INITIAL_STARS);
+      const [letters, setLetters] = useCloudState('keepsake_letters_v2', INITIAL_LETTERS);
+      const [songs, setSongs] = useCloudState('keepsake_songs_v2', INITIAL_SONGS);
+      const [capsules, setCapsules] = useCloudState('keepsake_capsules_v2', INITIAL_CAPSULES);
 
-      const [profiles, setProfiles] = useCloudState('keepsake_profiles_v1', {
+      const [profiles, setProfiles] = useCloudState('keepsake_profiles_v2', {
         Jerico: {
-          bio: 'Baru mulai ngumpulin cerita bareng sejak Minggu kemarin.',
-          mood: 'Lagi senang',
-          privateNotes: 'Catatan pribadiku sendiri—cuma muncul pas aku yang login.',
+          bio: '',
+          mood: '',
+          privateNotes: '',
         },
         Nalavier: {
-          bio: 'Nyimpen hal-hal kecil biar nggak gampang lupa.',
-          mood: 'Santai & hangat',
-          privateNotes: 'Catatan pribadiku sendiri—nggak kelihatan dari akun sebelah.',
+          bio: '',
+          mood: '',
+          privateNotes: '',
         },
       });
 
@@ -1165,16 +1075,20 @@
               <div>
                 <span className="text-xs font-bold uppercase tracking-wider text-[#A76D59]">Amplop Terbaru</span>
                 <div className="mt-3 space-y-2.5">
-                  {letters.slice(0, 2).map((letItem) => (
-                    <div key={letItem.id} onClick={() => onNavigate('letters')} className="bg-[#F5F0E6] p-3 rounded-xl border border-[#684B43]/10 cursor-pointer hover:border-[#A76D59]">
-                      <p className="text-xs font-bold text-[#684B43]">{letItem.title}</p>
-                      <p className="text-[11px] text-[#684B43]/70 mt-0.5">Dari {letItem.author} • {letItem.category}</p>
-                    </div>
-                  ))}
+                  {letters.length === 0 ? (
+                    <p className="text-xs text-[#684B43]/60 italic">Belum ada surat yang ditulis.</p>
+                  ) : (
+                    letters.slice(0, 2).map((letItem) => (
+                      <div key={letItem.id} onClick={() => onNavigate('letters')} className="bg-[#F5F0E6] p-3 rounded-xl border border-[#684B43]/10 cursor-pointer hover:border-[#A76D59]">
+                        <p className="text-xs font-bold text-[#684B43]">{letItem.title}</p>
+                        <p className="text-[11px] text-[#684B43]/70 mt-0.5">Dari {letItem.author} • {letItem.category}</p>
+                      </div>
+                    ))
+                  )}
                 </div>
               </div>
               <button onClick={() => onNavigate('letters')} className="mt-4 text-xs font-bold text-[#A76D59] hover:underline self-start cursor-pointer">
-                Lihat semua surat →
+                {letters.length === 0 ? 'Tulis surat pertama →' : 'Lihat semua surat →'}
               </button>
             </div>
 
@@ -1182,12 +1096,16 @@
               <div>
                 <span className="text-xs font-bold uppercase tracking-wider text-[#8FA9C4]">Tanggal di Kalender</span>
                 <div className="mt-3 space-y-2.5">
-                  {events.slice(0, 3).map((ev) => (
-                    <div key={ev.id} className="bg-[#F5F0E6] p-2.5 rounded-xl border border-[#684B43]/10 flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold truncate">{ev.title}</span>
-                      <span className="text-[11px] font-mono bg-[#8FA9C4]/25 px-2 py-0.5 rounded shrink-0">{ev.date}</span>
-                    </div>
-                  ))}
+                  {events.length === 0 ? (
+                    <p className="text-xs text-[#684B43]/60 italic">Belum ada catatan tanggal di kalender.</p>
+                  ) : (
+                    events.slice(0, 3).map((ev) => (
+                      <div key={ev.id} className="bg-[#F5F0E6] p-2.5 rounded-xl border border-[#684B43]/10 flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold truncate">{ev.title}</span>
+                        <span className="text-[11px] font-mono bg-[#8FA9C4]/25 px-2 py-0.5 rounded shrink-0">{ev.date}</span>
+                      </div>
+                    ))
+                  )}
                 </div>
               </div>
               <button onClick={() => onNavigate('calendar')} className="mt-4 text-xs font-bold text-[#A76D59] hover:underline self-start cursor-pointer">
@@ -1484,17 +1402,21 @@
               </svg>
 
               <div className="absolute bottom-6 left-11 right-11 top-24 flex flex-wrap-reverse content-start justify-center gap-1.5 p-2 overflow-y-auto">
-                {jarStars.map((st, idx) => (
-                  <button
-                    key={st.id}
-                    onClick={() => openStarNote(st)}
-                    title={`Dari ${st.author} (${st.createdAt})`}
-                    style={{ transform: `rotate(${(idx * 37) % 50 - 25}deg)` }}
-                    className="hover:scale-125 transition-transform cursor-pointer focus:outline-none"
-                  >
-                    <OrigamiStarSVG color={st.color} className="w-9 h-9" unread={!st.isRead} />
-                  </button>
-                ))}
+                {jarStars.length === 0 ? (
+                  <p className="text-xs text-[#684B43]/50 italic text-center my-auto">Toples masih kosong</p>
+                ) : (
+                  jarStars.map((st, idx) => (
+                    <button
+                      key={st.id}
+                      onClick={() => openStarNote(st)}
+                      title={`Dari ${st.author} (${st.createdAt})`}
+                      style={{ transform: `rotate(${(idx * 37) % 50 - 25}deg)` }}
+                      className="hover:scale-125 transition-transform cursor-pointer focus:outline-none"
+                    >
+                      <OrigamiStarSVG color={st.color} className="w-9 h-9" unread={!st.isRead} />
+                    </button>
+                  ))
+                )}
               </div>
             </div>
           </div>
@@ -1514,7 +1436,11 @@
                 onClick={() => {
                   const pool = stars.filter((s) => s.jarOwner === currentUser);
                   const list = pool.length > 0 ? pool : stars;
-                  if (list.length > 0) openStarNote(list[Math.floor(Math.random() * list.length)]);
+                  if (list.length > 0) {
+                    openStarNote(list[Math.floor(Math.random() * list.length)]);
+                  } else {
+                    showToast('Toples masih kosong, yuk isi bintang dulu!');
+                  }
                 }}
                 className="px-4 py-2.5 rounded-xl bg-[#EEE1CF] hover:bg-[#D8B879]/40 text-sm font-semibold flex items-center gap-2 border border-[#684B43]/15 cursor-pointer"
               >
@@ -1745,31 +1671,37 @@
             </form>
           )}
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {visibleLetters.map((item) => (
-              <div
-                key={item.id}
-                onClick={() => {
-                  setOpenedLetter(item);
-                  setLetters((prev) => prev.map((l) => (l.id === item.id ? { ...l, isRead: true } : l)));
-                }}
-                className="bg-[#EEE1CF] hover:-translate-y-1 transition-all rounded-2xl p-6 shadow-paper border-2 border-[#684B43]/15 cursor-pointer relative overflow-hidden"
-              >
-                <svg viewBox="0 0 300 60" className="w-full h-12 -mt-6 -mx-6 mb-3" preserveAspectRatio="none">
-                  <path d="M0 0 L150 55 L300 0 Z" fill="#E3D2BA" stroke="#684B43" strokeOpacity="0.2" />
-                </svg>
-                <div className="w-9 h-9 rounded-full bg-[#A76D59] text-[#F5F0E6] flex items-center justify-center mx-auto -mt-8 mb-3 shadow-sm border-2 border-[#F5F0E6]">
-                  <Icon name="heart" className="w-4 h-4" />
+          {visibleLetters.length === 0 ? (
+            <div className="bg-[#EEE1CF]/70 rounded-3xl p-10 text-center border border-dashed border-[#684B43]/25">
+              <p className="font-handwriting text-2xl text-[#684B43]/70">Belum ada surat di sini. Klik “Tulis Surat Baru” untuk mulai!</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {visibleLetters.map((item) => (
+                <div
+                  key={item.id}
+                  onClick={() => {
+                    setOpenedLetter(item);
+                    setLetters((prev) => prev.map((l) => (l.id === item.id ? { ...l, isRead: true } : l)));
+                  }}
+                  className="bg-[#EEE1CF] hover:-translate-y-1 transition-all rounded-2xl p-6 shadow-paper border-2 border-[#684B43]/15 cursor-pointer relative overflow-hidden"
+                >
+                  <svg viewBox="0 0 300 60" className="w-full h-12 -mt-6 -mx-6 mb-3" preserveAspectRatio="none">
+                    <path d="M0 0 L150 55 L300 0 Z" fill="#E3D2BA" stroke="#684B43" strokeOpacity="0.2" />
+                  </svg>
+                  <div className="w-9 h-9 rounded-full bg-[#A76D59] text-[#F5F0E6] flex items-center justify-center mx-auto -mt-8 mb-3 shadow-sm border-2 border-[#F5F0E6]">
+                    <Icon name="heart" className="w-4 h-4" />
+                  </div>
+                  <div className="text-center">
+                    <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#F5F0E6] text-[#A76D59]">{item.category}</span>
+                    <h3 className="font-serif-display text-xl font-bold mt-2">{item.title}</h3>
+                    <p className="text-xs text-[#684B43]/70 mt-1">Dari {item.author} • {item.createdAt}</p>
+                    <span className="inline-block mt-3 text-[11px] font-semibold text-[#684B43]/80 underline">{item.isRead ? 'Baca lagi' : 'Buka amplop'}</span>
+                  </div>
                 </div>
-                <div className="text-center">
-                  <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#F5F0E6] text-[#A76D59]">{item.category}</span>
-                  <h3 className="font-serif-display text-xl font-bold mt-2">{item.title}</h3>
-                  <p className="text-xs text-[#684B43]/70 mt-1">Dari {item.author} • {item.createdAt}</p>
-                  <span className="inline-block mt-3 text-[11px] font-semibold text-[#684B43]/80 underline">{item.isRead ? 'Baca lagi' : 'Buka amplop'}</span>
-                </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
 
           {openedLetter && (
             <div className="fixed inset-0 z-50 bg-[#684B43]/45 backdrop-blur-xs flex items-center justify-center p-4">
@@ -1833,7 +1765,7 @@
               artist: artist.trim(),
               coverColor: ['#A9B99F', '#8FA9C4', '#D8B879', '#D9A9A5'][prev.length % 4],
               url: url.trim() || `https://open.spotify.com/search/${encodeURIComponent(title)}`,
-              story: story.trim() || 'Lagu baru di playlist kita.',
+              story: story.trim(),
               addedBy: currentUser,
             },
             ...prev,
@@ -1868,33 +1800,39 @@
             </button>
           </form>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {songs.map((song) => (
-              <div key={song.id} className="bg-[#EEE1CF] rounded-3xl p-5 shadow-paper border border-[#684B43]/15 flex gap-4 items-center">
-                <div style={{ backgroundColor: song.coverColor }} className="w-20 h-20 rounded-2xl shrink-0 flex items-center justify-center shadow-inner border border-[#684B43]/20">
-                  <Icon name="music" className="w-8 h-8 text-[#684B43]" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <h3 className="font-serif-display text-xl font-bold truncate">{song.title}</h3>
-                    <div className="flex items-center gap-1 shrink-0">
-                      <button onClick={() => { setEditingSongId(song.id); setTitle(song.title); setArtist(song.artist); setUrl(song.url); setStory(song.story); }} className="p-1 rounded hover:bg-[#F5F0E6] text-[#684B43] cursor-pointer">
-                        <Icon name="edit-3" className="w-3.5 h-3.5" />
-                      </button>
-                      <button onClick={() => { setSongs((prev) => prev.filter((x) => x.id !== song.id)); showToast('Lagu dihapus.'); }} className="p-1 rounded hover:bg-[#F5F0E6] text-[#A76D59] cursor-pointer">
-                        <Icon name="trash-2" className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
+          {songs.length === 0 ? (
+            <div className="bg-[#EEE1CF]/70 rounded-3xl p-10 text-center border border-dashed border-[#684B43]/25">
+              <p className="font-handwriting text-2xl text-[#684B43]/70">Belum ada lagu di playlist. Tambahin lagu pertama kalian di atas!</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {songs.map((song) => (
+                <div key={song.id} className="bg-[#EEE1CF] rounded-3xl p-5 shadow-paper border border-[#684B43]/15 flex gap-4 items-center">
+                  <div style={{ backgroundColor: song.coverColor }} className="w-20 h-20 rounded-2xl shrink-0 flex items-center justify-center shadow-inner border border-[#684B43]/20">
+                    <Icon name="music" className="w-8 h-8 text-[#684B43]" />
                   </div>
-                  <p className="text-xs font-semibold text-[#A76D59]">{song.artist}</p>
-                  <p className="font-handwriting text-xl text-[#684B43] mt-1">“{song.story}”</p>
-                  <a href={song.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 mt-2 text-xs font-bold text-[#684B43] underline">
-                    Dengerin lagunya <Icon name="external-link" className="w-3 h-3" />
-                  </a>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="font-serif-display text-xl font-bold truncate">{song.title}</h3>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button onClick={() => { setEditingSongId(song.id); setTitle(song.title); setArtist(song.artist); setUrl(song.url); setStory(song.story); }} className="p-1 rounded hover:bg-[#F5F0E6] text-[#684B43] cursor-pointer">
+                          <Icon name="edit-3" className="w-3.5 h-3.5" />
+                        </button>
+                        <button onClick={() => { setSongs((prev) => prev.filter((x) => x.id !== song.id)); showToast('Lagu dihapus.'); }} className="p-1 rounded hover:bg-[#F5F0E6] text-[#A76D59] cursor-pointer">
+                          <Icon name="trash-2" className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                    <p className="text-xs font-semibold text-[#A76D59]">{song.artist}</p>
+                    {song.story && <p className="font-handwriting text-xl text-[#684B43] mt-1">“{song.story}”</p>}
+                    <a href={song.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 mt-2 text-xs font-bold text-[#684B43] underline">
+                      Dengerin lagunya <Icon name="external-link" className="w-3 h-3" />
+                    </a>
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
       );
     }
@@ -1903,17 +1841,46 @@
     // 6. KAPSUL WAKTU
     // =========================================================================
     function TimeCapsulePage({ currentUser, capsules, setCapsules, showToast }) {
+      const [editingCapId, setEditingCapId] = useState(null);
       const [title, setTitle] = useState('');
       const [message, setMessage] = useState('');
       const [unlockDate, setUnlockDate] = useState('2027-01-01T00:00');
       const [openedCapsule, setOpenedCapsule] = useState(null);
 
-      const handleSealCapsule = (e) => {
+      const handleSaveCapsule = (e) => {
         e.preventDefault();
         if (!title.trim() || !message.trim()) return;
-        setCapsules((prev) => [{ id: `cap-${Date.now()}`, title: title.trim(), message: message.trim(), author: currentUser, unlockDate }, ...prev]);
-        setTitle(''); setMessage('');
-        showToast(`Kapsul waktu dikunci sampai ${new Date(unlockDate).toLocaleDateString('id-ID')}! ⏳`);
+        if (editingCapId) {
+          setCapsules((prev) =>
+            prev.map((c) =>
+              c.id === editingCapId ? { ...c, title: title.trim(), message: message.trim(), unlockDate } : c
+            )
+          );
+          setEditingCapId(null);
+          showToast('Kapsul waktu diperbarui! ⏳');
+        } else {
+          setCapsules((prev) => [
+            { id: `cap-${Date.now()}`, title: title.trim(), message: message.trim(), author: currentUser, unlockDate },
+            ...prev,
+          ]);
+          showToast(`Kapsul waktu dikunci sampai ${new Date(unlockDate).toLocaleDateString('id-ID')}! ⏳`);
+        }
+        setTitle('');
+        setMessage('');
+      };
+
+      const startEditCapsule = (cap) => {
+        setEditingCapId(cap.id);
+        setTitle(cap.title);
+        setMessage(cap.message);
+        setUnlockDate(cap.unlockDate);
+        setOpenedCapsule(null);
+      };
+
+      const handleDeleteCapsule = (id) => {
+        setCapsules((prev) => prev.filter((c) => c.id !== id));
+        if (openedCapsule?.id === id) setOpenedCapsule(null);
+        showToast('Kapsul waktu dihapus.');
       };
 
       return (
@@ -1923,59 +1890,116 @@
             <p className="font-handwriting text-2xl text-[#684B43]/80">Pesan buat masa depan yang baru bisa dibuka kalau tanggalnya udah tiba</p>
           </div>
 
-          <form onSubmit={handleSealCapsule} className="bg-[#EEE1CF] p-6 rounded-3xl shadow-paper border border-[#684B43]/15 space-y-4">
-            <h3 className="font-serif-display text-xl font-bold">Buat Kapsul Waktu Baru</h3>
+          <form onSubmit={handleSaveCapsule} className="bg-[#EEE1CF] p-6 rounded-3xl shadow-paper border border-[#684B43]/15 space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="font-serif-display text-xl font-bold">
+                {editingCapId ? 'Edit Kapsul Waktu' : 'Buat Kapsul Waktu Baru'}
+              </h3>
+              {editingCapId && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingCapId(null);
+                    setTitle('');
+                    setMessage('');
+                  }}
+                  className="text-xs underline text-[#A76D59] cursor-pointer"
+                >
+                  Batal
+                </button>
+              )}
+            </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <input type="text" required value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Judul kapsul..." className="px-3.5 py-2.5 rounded-xl bg-[#F5F0E6] border border-[#684B43]/20 text-sm" />
               <input type="datetime-local" required value={unlockDate} onChange={(e) => setUnlockDate(e.target.value)} className="px-3.5 py-2.5 rounded-xl bg-[#F5F0E6] border border-[#684B43]/20 text-sm" />
             </div>
             <textarea rows={3} required value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Tulis pesan buat kita di masa depan..." className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F0E6] border border-[#684B43]/20 text-sm" />
-            <button type="submit" className="px-6 py-2.5 rounded-xl bg-[#A76D59] text-[#F5F0E6] font-semibold text-sm cursor-pointer">Kunci Kapsul</button>
+            <button type="submit" className="px-6 py-2.5 rounded-xl bg-[#A76D59] text-[#F5F0E6] font-semibold text-sm cursor-pointer">
+              {editingCapId ? 'Simpan Perubahan' : 'Kunci Kapsul'}
+            </button>
           </form>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {capsules.map((cap) => {
-              const unlockMs = new Date(cap.unlockDate).getTime();
-              const isUnlocked = Date.now() >= unlockMs;
-              const daysLeft = Math.max(0, Math.ceil((unlockMs - Date.now()) / (1000 * 60 * 60 * 24)));
+          {capsules.length === 0 ? (
+            <div className="bg-[#EEE1CF]/70 rounded-3xl p-10 text-center border border-dashed border-[#684B43]/25">
+              <p className="font-handwriting text-2xl text-[#684B43]/70">Belum ada kapsul waktu. Buat kapsul pertama kalian di atas!</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {capsules.map((cap) => {
+                const unlockMs = new Date(cap.unlockDate).getTime();
+                const isUnlocked = Date.now() >= unlockMs;
+                const daysLeft = Math.max(0, Math.ceil((unlockMs - Date.now()) / (1000 * 60 * 60 * 24)));
 
-              return (
-                <div key={cap.id} className="bg-[#EEE1CF] rounded-3xl p-6 shadow-paper border-2 border-[#684B43]/15 flex flex-col justify-between">
-                  <div>
-                    <div className="flex items-center justify-between">
-                      <span className={`px-3 py-1 rounded-full text-xs font-bold flex items-center gap-1.5 ${isUnlocked ? 'bg-[#A9B99F] text-[#684B43]' : 'bg-[#684B43] text-[#F5F0E6]'}`}>
-                        <Icon name={isUnlocked ? 'unlock' : 'lock'} className="w-3.5 h-3.5" />
-                        {isUnlocked ? 'Sudah Bisa Dibuka' : `Terkunci • ${daysLeft} hari lagi`}
-                      </span>
-                      <span className="text-xs text-[#684B43]/70">Oleh {cap.author}</span>
-                    </div>
-                    <h4 className="font-serif-display text-xl font-bold mt-3">{cap.title}</h4>
-                    <p className="text-xs text-[#684B43]/75 mt-1 flex items-center gap-1">
-                      <Icon name="clock" className="w-3.5 h-3.5" /> Dibuka pada {new Date(cap.unlockDate).toLocaleString('id-ID')}
-                    </p>
-                  </div>
-                  <div className="mt-5">
-                    {isUnlocked ? (
-                      <button onClick={() => setOpenedCapsule(cap)} className="w-full py-2.5 rounded-xl bg-[#A76D59] text-[#F5F0E6] font-semibold text-sm cursor-pointer">
-                        Buka Kapsul Waktu
-                      </button>
-                    ) : (
-                      <div className="w-full py-2.5 px-3 rounded-xl bg-[#F5F0E6]/70 text-center text-xs font-semibold text-[#684B43]/65 border border-dashed border-[#684B43]/25">
-                        Masih dikunci sampai waktunya tiba
+                return (
+                  <div key={cap.id} className="bg-[#EEE1CF] rounded-3xl p-6 shadow-paper border-2 border-[#684B43]/15 flex flex-col justify-between">
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className={`px-3 py-1 rounded-full text-xs font-bold flex items-center gap-1.5 ${isUnlocked ? 'bg-[#A9B99F] text-[#684B43]' : 'bg-[#684B43] text-[#F5F0E6]'}`}>
+                          <Icon name={isUnlocked ? 'unlock' : 'lock'} className="w-3.5 h-3.5" />
+                          {isUnlocked ? 'Sudah Bisa Dibuka' : `Terkunci • ${daysLeft} hari lagi`}
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-xs text-[#684B43]/70 mr-1">Oleh {cap.author}</span>
+                          <button
+                            onClick={() => startEditCapsule(cap)}
+                            title="Edit kapsul"
+                            className="p-1.5 rounded-lg bg-[#F5F0E6] text-[#684B43] hover:text-[#A76D59] cursor-pointer"
+                          >
+                            <Icon name="edit-3" className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            onClick={() => handleDeleteCapsule(cap.id)}
+                            title="Hapus kapsul"
+                            className="p-1.5 rounded-lg bg-[#F5F0E6] text-[#A76D59] hover:bg-[#D9A9A5]/35 cursor-pointer"
+                          >
+                            <Icon name="trash-2" className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </div>
-                    )}
+                      <h4 className="font-serif-display text-xl font-bold mt-3">{cap.title}</h4>
+                      <p className="text-xs text-[#684B43]/75 mt-1 flex items-center gap-1">
+                        <Icon name="clock" className="w-3.5 h-3.5" /> Dibuka pada {new Date(cap.unlockDate).toLocaleString('id-ID')}
+                      </p>
+                    </div>
+                    <div className="mt-5">
+                      {isUnlocked ? (
+                        <button onClick={() => setOpenedCapsule(cap)} className="w-full py-2.5 rounded-xl bg-[#A76D59] text-[#F5F0E6] font-semibold text-sm cursor-pointer">
+                          Buka Kapsul Waktu
+                        </button>
+                      ) : (
+                        <div className="w-full py-2.5 px-3 rounded-xl bg-[#F5F0E6]/70 text-center text-xs font-semibold text-[#684B43]/65 border border-dashed border-[#684B43]/25">
+                          Masih dikunci sampai waktunya tiba
+                        </div>
+                      )}
+                    </div>
                   </div>
-                </div>
-              );
-            })}
-          </div>
+                );
+              })}
+            </div>
+          )}
 
           {openedCapsule && (
             <div className="fixed inset-0 z-50 bg-[#684B43]/45 backdrop-blur-xs flex items-center justify-center p-4">
               <div className="w-full max-w-md lined-paper rounded-3xl p-7 shadow-polaroid border-2 border-[#D8B879] relative">
-                <button onClick={() => setOpenedCapsule(null)} className="absolute top-4 right-4 p-1.5 rounded-lg bg-[#EEE1CF] cursor-pointer">
-                  <Icon name="x" className="w-4 h-4" />
-                </button>
+                <div className="absolute top-4 right-4 flex items-center gap-1.5">
+                  <button
+                    onClick={() => startEditCapsule(openedCapsule)}
+                    title="Edit kapsul"
+                    className="p-1.5 rounded-lg bg-[#EEE1CF] text-[#684B43] cursor-pointer"
+                  >
+                    <Icon name="edit-3" className="w-4 h-4" />
+                  </button>
+                  <button
+                    onClick={() => handleDeleteCapsule(openedCapsule.id)}
+                    title="Hapus kapsul"
+                    className="p-1.5 rounded-lg bg-[#EEE1CF] text-[#A76D59] cursor-pointer"
+                  >
+                    <Icon name="trash-2" className="w-4 h-4" />
+                  </button>
+                  <button onClick={() => setOpenedCapsule(null)} className="p-1.5 rounded-lg bg-[#EEE1CF] cursor-pointer">
+                    <Icon name="x" className="w-4 h-4" />
+                  </button>
+                </div>
                 <span className="text-xs font-bold uppercase text-[#A76D59]">Kapsul Waktu Terbuka</span>
                 <h3 className="font-serif-display text-2xl font-bold mt-1">{openedCapsule.title}</h3>
                 <p className="font-handwriting text-2xl text-[#684B43] mt-4 leading-relaxed">“{openedCapsule.message}”</p>
@@ -1990,9 +2014,9 @@
     // 7. PROFILKU
     // =========================================================================
     function MyProfilePage({ currentUser, profiles, setProfiles, showToast }) {
-      const mine = profiles[currentUser];
+      const mine = profiles[currentUser] || { bio: '', mood: '', privateNotes: '' };
       const updateField = (field, val) => {
-        setProfiles((prev) => ({ ...prev, [currentUser]: { ...prev[currentUser], [field]: val } }));
+        setProfiles((prev) => ({ ...prev, [currentUser]: { ...mine, [field]: val } }));
       };
 
       return (
@@ -2004,15 +2028,15 @@
           <div className="bg-[#EEE1CF] rounded-3xl p-6 sm:p-8 shadow-paper border border-[#684B43]/15 space-y-4">
             <div>
               <label className="text-xs font-bold uppercase text-[#684B43]/75">Suasana Hati Hari Ini</label>
-              <input type="text" value={mine.mood} onChange={(e) => updateField('mood', e.target.value)} className="w-full mt-1 px-4 py-2.5 rounded-xl bg-[#F5F0E6] border border-[#684B43]/20 text-sm" />
+              <input type="text" value={mine.mood} onChange={(e) => updateField('mood', e.target.value)} placeholder="Lagi ngerasa gimana hari ini..." className="w-full mt-1 px-4 py-2.5 rounded-xl bg-[#F5F0E6] border border-[#684B43]/20 text-sm" />
             </div>
             <div>
               <label className="text-xs font-bold uppercase text-[#684B43]/75">Tentang Aku</label>
-              <textarea rows={2} value={mine.bio} onChange={(e) => updateField('bio', e.target.value)} className="w-full mt-1 px-4 py-2.5 rounded-xl bg-[#F5F0E6] border border-[#684B43]/20 text-sm" />
+              <textarea rows={2} value={mine.bio} onChange={(e) => updateField('bio', e.target.value)} placeholder="Tulis bio singkat tentang kamu..." className="w-full mt-1 px-4 py-2.5 rounded-xl bg-[#F5F0E6] border border-[#684B43]/20 text-sm" />
             </div>
             <div>
               <label className="text-xs font-bold uppercase text-[#684B43]/75">Catatan Pribadi (Cuma {currentUser} yang bisa lihat)</label>
-              <textarea rows={3} value={mine.privateNotes} onChange={(e) => updateField('privateNotes', e.target.value)} className="w-full mt-1 lined-paper p-3.5 rounded-xl border border-[#684B43]/20 font-handwriting text-2xl" />
+              <textarea rows={3} value={mine.privateNotes} onChange={(e) => updateField('privateNotes', e.target.value)} placeholder="Catatan pribadi kamu..." className="w-full mt-1 lined-paper p-3.5 rounded-xl border border-[#684B43]/20 font-handwriting text-2xl" />
             </div>
             <button onClick={() => showToast('Profil disimpan!')} className="px-6 py-2.5 rounded-xl bg-[#A76D59] text-[#F5F0E6] font-semibold text-sm cursor-pointer">
               Simpan Profil

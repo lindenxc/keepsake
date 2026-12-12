@@ -132,29 +132,16 @@
         id: 'foto-2',
         slot: 'FOTO_2',
         fileNameHint: 'FOTO_2.jpg',
-        title: '',
-        date: '',
-        imageUrl: './FOTO_2.jpg',
-      },
-      {
-        id: 'foto-3',
-        slot: 'FOTO_3',
-        fileNameHint: 'FOTO_3.jpg',
-        title: '',
-        date: '',
-        imageUrl: './FOTO_3.jpg',
-      },
-    ];
-
-    const INITIAL_STARS = [];
-    const INITIAL_LETTERS = [];
-    const INITIAL_EVENTS = [];
-    const INITIAL_SONGS = [];
-    const INITIAL_CAPSULES = [];
-
-    // Helper simpan & baca state cloud (Firestore) real-time antar 2 HP
+    // Helper simpan & baca state cloud (Firestore) real-time antar 2 HP + cadangan lokal
     function useCloudState(key, defaultValue) {
-      const [state, setState] = useState(defaultValue);
+      const [state, setState] = useState(() => {
+        try {
+          const cached = localStorage.getItem(`keepsake_cache_${key}`);
+          return cached !== null ? JSON.parse(cached) : defaultValue;
+        } catch {
+          return defaultValue;
+        }
+      });
 
       useEffect(() => {
         let unsubscribe = null;
@@ -163,7 +150,9 @@
         async function initSync() {
           const cloud = window.__keepsakeCloud;
           if (!cloud) return;
-          await cloud.readyPromise;
+          try {
+            await cloud.readyPromise;
+          } catch (_) {}
           if (cancelled) return;
 
           const docRef = cloud.doc(cloud.db, 'artifacts', 'keepsake-log', 'public', 'data', 'sharedState', key);
@@ -174,9 +163,17 @@
                 const payload = snap.data()?.value;
                 if (payload !== undefined) {
                   setState(payload);
+                  try {
+                    localStorage.setItem(`keepsake_cache_${key}`, JSON.stringify(payload));
+                  } catch (_) {}
                 }
               } else {
-                cloud.setDoc(docRef, { value: defaultValue, updatedAt: Date.now() }, { merge: true }).catch(() => {});
+                let initialToPush = defaultValue;
+                try {
+                  const cached = localStorage.getItem(`keepsake_cache_${key}`);
+                  if (cached !== null) initialToPush = JSON.parse(cached);
+                } catch (_) {}
+                cloud.setDoc(docRef, { value: initialToPush, updatedAt: Date.now() }, { merge: true }).catch(() => {});
               }
             },
             (err) => {
@@ -195,11 +192,14 @@
       const setSyncedState = (updater) => {
         setState((prev) => {
           const next = typeof updater === 'function' ? updater(prev) : updater;
+          try {
+            localStorage.setItem(`keepsake_cache_${key}`, JSON.stringify(next));
+          } catch (_) {}
           const cloud = window.__keepsakeCloud;
-          if (cloud && cloud.auth?.currentUser) {
+          if (cloud && cloud.db) {
             const docRef = cloud.doc(cloud.db, 'artifacts', 'keepsake-log', 'public', 'data', 'sharedState', key);
             cloud.setDoc(docRef, { value: next, updatedAt: Date.now() }, { merge: true }).catch((err) => {
-              console.warn(`Gagal menyimpan ${key}:`, err);
+              console.warn(`Gagal menyimpan ${key} ke cloud:`, err);
             });
           }
           return next;
